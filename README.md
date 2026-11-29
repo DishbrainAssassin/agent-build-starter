@@ -10,6 +10,8 @@ A receipt tells you which Git tree passed the configured tests. It does not prov
 
 ## Start a project
 
+Two optional examples: [divide a task between a builder, reviewer, and release manager](examples/role-cards.md), or [turn a token-rounding bug into a regression test](examples/token-rounding.md). Neither is required to use the template.
+
 1. Create a private repository from this template. Pick a real reviewer with write access, using **a different GitHub identity** from the builder. From the root run `python3 assurance/owners.py @reviewer`, inspect `.github/CODEOWNERS`, then commit. Until the rules below are active this is a review aid, not a merge lock.
 2. Replace `src/status.mjs` and its tests. List the project's specific promises in `assurance/obligations.md`. Edit `assurance/surfaces.txt` for tests, fixtures, policy, package scripts, lockfiles and release paths, then regenerate CODEOWNERS. Entries use root-relative paths, simple wildcards or `directory/*` for its whole subtree.
 3. Put lockfile-based dependency setup in `assurance/install.sh` and offline checks in `assurance/check.sh`. The sample uses Node 22 and no packages. Open a private trial PR and confirm both the passing case and that a failing assertion blocks the receipt.

@@ -13,6 +13,8 @@ This is the development method, not a required application stack. One person can
 
 ## Copy for the next task
 
+For a sample handoff, see the [optional role cards](examples/role-cards.md). For a filled-in example of a rule worth protecting, see [the one-unit rounding error](examples/token-rounding.md).
+
 ```text
 User-visible outcome:
 Allowed change / out of scope:
