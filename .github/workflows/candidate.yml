@@ -1,0 +1,56 @@
+name: Candidate assurance
+on: [pull_request, merge_group, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Offline candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: List review-sensitive changes (advisory; ownership is enforced by repository rules)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 assurance/history.py "$GITHUB_SHA" --base "$BASE"
+      - name: Export the candidate, without Git metadata or runner credentials
+        run: |
+          mkdir "$RUNNER_TEMP/candidate"
+          git archive "$GITHUB_SHA" | tar -x -C "$RUNNER_TEMP/candidate"
+      - name: Install locked dependencies, then run checks without network
+        run: |
+          set -eu
+          image=node:22.16.0-bookworm
+          docker pull "$image"
+          id=$(docker image inspect "$image" --format '{{.Id}}')
+          echo "Image: $id" >> "$GITHUB_STEP_SUMMARY"
+          flags=(--rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --memory 5g --read-only --tmpfs /tmp:rw,exec,size=1g -e HOME=/tmp -v "$RUNNER_TEMP/candidate:/work" -w /work)
+          docker run "${flags[@]}" "$id" bash assurance/install.sh
+          docker run "${flags[@]}" --network none "$id" bash assurance/check.sh
+  receipt:
+    name: Candidate receipt
+    runs-on: ubuntu-24.04
+    needs: candidate
+    timeout-minutes: 5
+    steps:
+      - name: Record the exact tested Git tree on a separate runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.tree.sha')
+          jq -n --arg commit "$GITHUB_SHA" --arg tree "$tree" --arg base "$BASE_SHA" \
+            --arg head "$HEAD_SHA" --arg event "$GITHUB_EVENT_NAME" --arg repo "$GITHUB_REPOSITORY" \
+            --arg run "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" --arg workflow "$GITHUB_WORKFLOW_SHA" \
+            '{repository:$repo,event:$event,commit:$commit,tree:$tree,pr_base:$base,pr_head:$head,workflow_sha:$workflow,run:$run,result:"passed"}' > receipt.json
+          cat receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: receipt.json
+          retention-days: 30
