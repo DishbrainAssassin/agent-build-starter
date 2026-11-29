@@ -2,6 +2,12 @@
 
 A small GitHub template for building software with coding agents. The builder can propose changes; a separate reviewer owns the checks; the owner decides what goes live. The [build playbook](BUILD-PLAYBOOK.md) takes a project from prototype to private release. The template includes a working example rather than a copy of any production application.
 
+## Status: experimental
+
+The example [passed its GitHub checks and produced a receipt](https://github.com/DishbrainAssassin/agent-build-starter/actions/runs/46274373839). A [deliberately broken version failed](https://github.com/DishbrainAssassin/agent-build-starter/actions/runs/46274212781) and got no receipt. The same approach also passed on the author's private project. It has not yet been independently validated on an unrelated project.
+
+A receipt tells you which Git tree passed the configured tests. It does not prove the software is secure, approve a deployment, or block a merge by itself. When adopting the template, configure your own branch rules and reviewer, then try a deliberately failing change before relying on it.
+
 ## Start a project
 
 1. Create a private repository from this template. Pick a real reviewer with write access, using **a different GitHub identity** from the builder. From the root run `python3 assurance/owners.py @reviewer`, inspect `.github/CODEOWNERS`, then commit. Until the rules below are active this is a review aid, not a merge lock.
