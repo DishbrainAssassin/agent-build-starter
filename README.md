@@ -1,6 +1,6 @@
 # Agent Build Starter
 
-A small GitHub template for building software with coding agents. The builder can propose changes; a separate reviewer owns the checks; the owner decides what goes live. It includes a working example rather than a copy of any production application.
+A small GitHub template for building software with coding agents. The builder can propose changes; a separate reviewer owns the checks; the owner decides what goes live. The [build playbook](BUILD-PLAYBOOK.md) takes a project from prototype to private release. The template includes a working example rather than a copy of any production application.
 
 ## Start a project
 

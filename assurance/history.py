@@ -26,8 +26,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("tip", nargs="?", default="HEAD")
     ap.add_argument("--base")
+    ap.add_argument("--policy", default="assurance/surfaces.txt")
     args = ap.parse_args()
-    with open("assurance/surfaces.txt") as f:
+    with open(args.policy) as f:
         patterns = [line.strip() for line in f if line.strip() and not line.startswith("#")]
     tip = git("rev-parse", "--verify", args.tip + "^{commit}").decode().strip()
     if args.base:

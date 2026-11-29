@@ -12,11 +12,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: List review-sensitive changes (advisory; ownership is enforced by repository rules)
-        if: github.event_name == 'pull_request'
+      - name: Load reviewer tools from the trusted base, never the PR head
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 assurance/history.py "$GITHUB_SHA" --base "$BASE"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+        run: |
+          trusted="$RUNNER_TEMP/trusted"
+          mkdir -p "$trusted/assurance"
+          for f in history.py surfaces.txt reviewer.py public-control.json; do
+            if git cat-file -e "$BASE:assurance/$f"; then git show "$BASE:assurance/$f" > "$trusted/assurance/$f"; fi
+          done
+          if [ -s "$trusted/assurance/history.py" ] && [ -s "$trusted/assurance/surfaces.txt" ]; then
+            GIT_DIR="$PWD/.git" python3 -I "$trusted/assurance/history.py" "$GITHUB_SHA" --base "$BASE" --policy "$trusted/assurance/surfaces.txt"
+          else
+            echo "Bootstrap: no trusted policy on base. Review the entire setup PR manually." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Export the candidate, without Git metadata or runner credentials
         run: |
           mkdir "$RUNNER_TEMP/candidate"
@@ -33,12 +42,17 @@ jobs:
           docker run "${flags[@]}" --network none "$id" bash assurance/check.sh
       - name: Verify reviewer harness with public positive and negative controls
         run: |
+          trusted="$RUNNER_TEMP/trusted/assurance"
+          if [ ! -s "$trusted/reviewer.py" ] || [ ! -s "$trusted/public-control.json" ]; then
+            echo "Bootstrap: reviewer harness not present on trusted base; no reviewer cases attested." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           casefile="$RUNNER_TEMP/control.json"
           image=$(docker image inspect 'node:22.16.0-bookworm@sha256:71bcbb3b215b3fa84b5b167585675072f4c270855e37a599803f1a58141a0716' --format '{{.Id}}')
-          cp assurance/public-control.json "$casefile"
-          python3 assurance/reviewer.py "$RUNNER_TEMP/candidate" "$casefile" "$image"
+          cp "$trusted/public-control.json" "$casefile"
+          python3 -I "$trusted/reviewer.py" "$RUNNER_TEMP/candidate" "$casefile" "$image"
           jq '.[0].expected = {"wrong_by_design":true}' "$casefile" > "$RUNNER_TEMP/negative.json"
-          if python3 assurance/reviewer.py "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/negative.json" "$image"; then
+          if python3 -I "$trusted/reviewer.py" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/negative.json" "$image"; then
             echo 'Incorrect expected answer was accepted'; exit 1
           fi
   receipt:
