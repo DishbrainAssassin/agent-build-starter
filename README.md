@@ -8,6 +8,16 @@ The example [passed its GitHub checks and produced a receipt](https://github.com
 
 A receipt tells you which Git tree passed the configured tests. It does not prove the software is secure, approve a deployment, or block a merge by itself. When adopting the template, configure your own branch rules and reviewer, then try a deliberately failing change before relying on it.
 
+## 90-second walkthrough: use the role cards
+
+Start with an owner's brief: “Our reader silently changes some large token amounts. Refuse amounts we can’t store exactly, keep valid ones working, and don’t deploy.” Give each person or agent their [role card](examples/role-cards.md) and the same brief.
+
+- **Builder (0:00–0:30):** Reproduce the [rounding bug](examples/token-rounding.md): the input `9007199254740993` comes back as `9007199254740992`. Fix the reader on a branch and show that it now refuses the input. Hand the reviewer the revision, the test, and the expected result, not just “fixed.”
+- **Reviewer (0:30–1:00):** Ask, “Would this fix pass by refusing every amount?” Try `9007199254740991`, the largest safe integer. It must come back unchanged. Check both cases on the proposed merge revision and tell the release manager what passed or why you’re sending it back.
+- **Release Manager (1:00–1:30):** Match the files about to ship to the passing receipt. If they differ, stop and get a fresh check. If they match, tell the owner which revision was reviewed, what the tests covered, and how to undo it. **The owner decides whether to release.**
+
+Working solo? Use the cards as three passes over the change and call it self-review, not independent approval. To try the example, run `node --test examples/token-rounding.test.mjs`; it needs no wallet or network.
+
 ## Start a project
 
 1. Create a private repository from this template. Pick a real reviewer with write access, using **a different GitHub identity** from the builder. From the root run `python3 assurance/owners.py @reviewer`, inspect `.github/CODEOWNERS`, then commit. Until the rules below are active this is a review aid, not a merge lock.
