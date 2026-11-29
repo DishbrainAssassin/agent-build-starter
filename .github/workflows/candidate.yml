@@ -21,6 +21,9 @@ jobs:
           for f in history.py surfaces.txt reviewer.py public-control.json; do
             if git cat-file -e "$BASE:assurance/$f"; then git show "$BASE:assurance/$f" > "$trusted/assurance/$f"; fi
           done
+          if git cat-file -e "$BASE:assurance/baseline"; then
+            git archive "$BASE" assurance/baseline | tar -x -C "$trusted"
+          fi
           if [ -s "$trusted/assurance/history.py" ] && [ -s "$trusted/assurance/surfaces.txt" ]; then
             GIT_DIR="$PWD/.git" python3 -I "$trusted/assurance/history.py" "$GITHUB_SHA" --base "$BASE" --policy "$trusted/assurance/surfaces.txt"
           else
@@ -30,6 +33,8 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/candidate"
           git archive "$GITHUB_SHA" | tar -x -C "$RUNNER_TEMP/candidate"
+          mkdir "$RUNNER_TEMP/pristine"
+          git archive "$GITHUB_SHA" | tar -x -C "$RUNNER_TEMP/pristine"
       - name: Install locked dependencies, then run checks without network
         run: |
           set -eu
@@ -39,6 +44,16 @@ jobs:
           echo "Image: $id" >> "$GITHUB_STEP_SUMMARY"
           flags=(--rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --memory 5g --read-only --tmpfs /tmp:rw,exec,size=1g -e HOME=/tmp -v "$RUNNER_TEMP/candidate:/work" -w /work)
           docker run "${flags[@]}" "$id" bash assurance/install.sh
+          # Run prior requirements BEFORE running candidate-owned test scripts. Separate process,
+          # no network, no writable candidate checkout, no PR version of the assertions.
+          if [ -d "$RUNNER_TEMP/trusted/assurance/baseline" ]; then
+            docker run --rm --network none --read-only --user 65534:65534 --cap-drop ALL \
+              --security-opt no-new-privileges --memory 1g --pids-limit 128 --tmpfs /tmp:size=64m \
+              -v "$RUNNER_TEMP/pristine:/work:ro" -v "$RUNNER_TEMP/trusted/assurance/baseline:/requirements:ro" \
+              -w /work "$id" sh -ec 'node --test /requirements/*.test.mjs'
+          else
+            echo "Bootstrap: no prior baseline exists; review the first assertions independently." >> "$GITHUB_STEP_SUMMARY"
+          fi
           docker run "${flags[@]}" --network none "$id" bash assurance/check.sh
       - name: Verify reviewer harness with public positive and negative controls
         run: |

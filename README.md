@@ -12,6 +12,8 @@ A small GitHub template for building software with coding agents. The builder ca
 
 ## Everyday use
 
+`assurance/baseline/*.test.mjs` is a small set of stable product rules. CI mounts the **base branch's version** read-only, outside the candidate, and runs those tests in their own offline container. The PR cannot replace its own prior assertions by changing the corresponding test files. A genuinely changed requirement needs a separately reviewed policy transition. On the very first bootstrap PR there is no prior baseline. This does not protect against an administrator bypassing review or an unprotected workflow being replaced.
+
 - **Builder:** start each task with `git worktree add -b task/example ../task-example HEAD`. Record scope, acceptance criteria, forbidden actions and reversal. A worktree prevents accidental file collisions; it is not a security sandbox.
 - **Reviewer:** inspect the change against the obligations. Protect test code, fixtures and the checks themselves. A modified assertion is a review trigger, not automatically cheating. A truly hidden test stays in a separately permissioned reviewer system; do not pass its token or source to candidate code. Test via observable output with synthetic inputs. A single shared account cannot provide independent sign-off.
 - **Verifier:** each PR tests GitHub's proposed merge revision. Only tracked files go into the container. Dependency installation has network but no repository token or product credentials; the check phase has no network. The receipt job runs separately and records the exact commit, tree and run. This is test evidence, not a signature, formal proof or permanent archive. Pin your own approved container digest for reproducible environments.
