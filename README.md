@@ -19,6 +19,12 @@ A small GitHub template for building software with coding agents. The builder ca
 
 ## Backtesting
 
+### Optional reviewer-held cases
+
+On a separate trusted Linux reviewer machine, export the proposed tree to a clean directory (`git archive REV | tar -x -C EMPTY_DIR`). Keep a JSON file outside that directory, e.g. `[{"input":{"lastSuccess":79,"now":100,"maxAge":20},"expected":"stale"}]`. Run the trusted copy of `python3 assurance/reviewer.py EMPTY_DIR PRIVATE_CASES.json IMAGE_ID`. The candidate's `assurance/probe.mjs` receives one synthetic input; the expected result and the other cases are never mounted. Replace the probe with your own product's public behavior. This runner is optional and separate from ordinary PR CI. Never use sensitive customer data as inputs.
+
+### Repository history
+
 `python3 assurance/history.py HEAD` scans every reachable commit against today's sensitive path list; `--base <sha>` lists changed paths for one candidate. Renames appear as delete/add and merges may count a branch change twice. These are review signals, not historic policy violations. Separately replay one stable invariant on known-bad, fixed and current revisions, using frozen inputs. Report obsolete interfaces as not applicable; don't represent a repository test as evidence of live-service health.
 
 ## Origin and scope

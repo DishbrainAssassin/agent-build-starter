@@ -24,13 +24,23 @@ jobs:
       - name: Install locked dependencies, then run checks without network
         run: |
           set -eu
-          image=node:22.16.0-bookworm
+          image=node:22.16.0-bookworm@sha256:71bcbb3b215b3fa84b5b167585675072f4c270855e37a599803f1a58141a0716
           docker pull "$image"
           id=$(docker image inspect "$image" --format '{{.Id}}')
           echo "Image: $id" >> "$GITHUB_STEP_SUMMARY"
           flags=(--rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --memory 5g --read-only --tmpfs /tmp:rw,exec,size=1g -e HOME=/tmp -v "$RUNNER_TEMP/candidate:/work" -w /work)
           docker run "${flags[@]}" "$id" bash assurance/install.sh
           docker run "${flags[@]}" --network none "$id" bash assurance/check.sh
+      - name: Verify reviewer harness with public positive and negative controls
+        run: |
+          casefile="$RUNNER_TEMP/control.json"
+          image=$(docker image inspect 'node:22.16.0-bookworm@sha256:71bcbb3b215b3fa84b5b167585675072f4c270855e37a599803f1a58141a0716' --format '{{.Id}}')
+          cp assurance/public-control.json "$casefile"
+          python3 assurance/reviewer.py "$RUNNER_TEMP/candidate" "$casefile" "$image"
+          jq '.[0].expected = {"wrong_by_design":true}' "$casefile" > "$RUNNER_TEMP/negative.json"
+          if python3 assurance/reviewer.py "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/negative.json" "$image"; then
+            echo 'Incorrect expected answer was accepted'; exit 1
+          fi
   receipt:
     name: Candidate receipt
     runs-on: ubuntu-24.04
